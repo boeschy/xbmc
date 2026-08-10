@@ -1026,7 +1026,9 @@ bool CBlurayDirectory::EnsureBlurayOpen()
   bd_set_player_setting_str(m_bd, BLURAY_PLAYER_SETTING_MENU_LANG, menuLang.c_str());
 
   std::unique_lock opening(CBlurayCallback::OpenLock());
-  if (!bd_open_files(m_bd, &m_realPath, CBlurayCallback::dir_open, CBlurayCallback::file_open))
+  m_discAccess.basePath = m_realPath;
+
+  if (!bd_open_files(m_bd, &m_discAccess, CBlurayCallback::dir_open, CBlurayCallback::file_open))
   {
     opening.unlock();
     CLog::LogF(LOGERROR, "Failed to open {}", CURL::GetRedacted(m_realPath));
