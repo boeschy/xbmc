@@ -25,8 +25,10 @@
 #include "filesystem/File.h"
 #include "language/LanguageTag.h"
 #include "settings/AdvancedSettings.h"
+#include "settings/SettingUtils.h"
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
+#include "settings/lib/Setting.h"
 #include "threads/SystemClock.h"
 #include "utils/FontUtils.h"
 #include "utils/StreamUtils.h"
@@ -2314,6 +2316,11 @@ CDemuxStream* CDVDDemuxFFmpeg::AddStream(int streamIdx)
           }
         }
 
+#ifdef HAVE_LIBDOVI
+        if (m_dvP7Merge && streamIdx == m_dvP7BlIndex)
+          ApplyDoviProfile81(*st);
+#endif
+
         sideData = av_packet_side_data_get(pStream->codecpar->coded_side_data,
                                            pStream->codecpar->nb_coded_side_data,
                                            AV_PKT_DATA_MASTERING_DISPLAY_METADATA);
@@ -3457,15 +3464,15 @@ StreamHdrType CDVDDemuxFFmpeg::DetermineHdrType(AVStream* pStream)
 #ifdef HAVE_LIBDOVI
 void CDVDDemuxFFmpeg::SetupDoviProfile7Merge(int elStreamIndex)
 {
-  // Gate on the user's "Convert Dolby Vision" setting: it doubles as the off switch for
-  // this profile 7 -> 8.1 disc merge. When disabled, the enhancement layer is left to be
-  // discarded (below) and the base layer plays as plain HDR10, the pre-merge behaviour.
   const auto comp = CServiceBroker::GetSettingsComponent();
   if (!comp || !comp->GetSettings() ||
-      !comp->GetSettings()->GetBool(CSettings::SETTING_VIDEOPLAYER_CONVERTDOVI))
+      !CSettingUtils::FindIntInList(std::dynamic_pointer_cast<CSettingList>(
+                                        comp->GetSettings()->GetSetting(
+                                            CSettings::SETTING_VIDEOPLAYER_ALLOWEDHDRFORMATS)),
+                                    CSettings::VIDEOPLAYER_ALLOWED_HDR_TYPE_DOLBY_VISION))
   {
     CLog::Log(LOGDEBUG, "CDVDDemuxFFmpeg::SetupDoviProfile7Merge - discarding Dolby Vision "
-                        "stream (convertdovi disabled)");
+                        "stream (Dolby Vision not allowed)");
     return;
   }
 
@@ -3491,20 +3498,8 @@ void CDVDDemuxFFmpeg::SetupDoviProfile7Merge(int elStreamIndex)
     return;
   }
 
-  // Advertise the (post-merge) base layer as single-layer Dolby Vision profile 8.1 so the
-  // decoder selects the Dolby Vision path. The per-frame RPU is converted in ReadInternal.
-  bl->hdr_type = StreamHdrType::HDR_TYPE_DOLBYVISION;
-
-  AVDOVIDecoderConfigurationRecord dovi{};
-  dovi.dv_version_major = 1;
-  dovi.dv_version_minor = 0;
-  dovi.dv_profile = 8;
-  dovi.dv_level = 6;
-  dovi.rpu_present_flag = 1;
-  dovi.el_present_flag = 0;
-  dovi.bl_present_flag = 1;
-  dovi.dv_bl_signal_compatibility_id = 1; // 8.1: HDR10-compatible base layer
-  bl->dovi = dovi;
+  ApplyDoviProfile81(*bl);
+  bl->changes++;
 
   m_dvP7Merge = true;
   m_dvP7BlIndex = blIndex; // m_streams key == ffmpeg stream index
@@ -3513,6 +3508,22 @@ void CDVDDemuxFFmpeg::SetupDoviProfile7Merge(int elStreamIndex)
   CLog::Log(LOGINFO, "CDVDDemuxFFmpeg::SetupDoviProfile7Merge - Dolby Vision profile 7 -> 8.1 "
                      "enhancement-layer RPU merge enabled (BL stream {}, EL stream {})",
             blIndex, elStreamIndex);
+}
+
+void CDVDDemuxFFmpeg::ApplyDoviProfile81(CDemuxStreamVideoFFmpeg& stream)
+{
+  AVDOVIDecoderConfigurationRecord dovi{};
+  dovi.dv_version_major = 1;
+  dovi.dv_version_minor = 0;
+  dovi.dv_profile = 8;
+  dovi.dv_level = 6;
+  dovi.rpu_present_flag = 1;
+  dovi.el_present_flag = 0;
+  dovi.bl_present_flag = 1;
+  dovi.dv_bl_signal_compatibility_id = 1;
+
+  stream.hdr_type = StreamHdrType::HDR_TYPE_DOLBYVISION;
+  stream.dovi = dovi;
 }
 
 DemuxPacket* CDVDDemuxFFmpeg::MergeDoviRpu(DemuxPacket* bl, const std::vector<uint8_t>& rpuNal)

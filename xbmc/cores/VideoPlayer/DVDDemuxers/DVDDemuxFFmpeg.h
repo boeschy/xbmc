@@ -192,6 +192,7 @@ protected:
   // layer and present it as single-layer profile 8.1 so Android MediaCodec outputs real
   // Dolby Vision instead of the HDR10 base layer. See ReadInternal() for the packet flow.
   void SetupDoviProfile7Merge(int elStreamIndex);
+  static void ApplyDoviProfile81(CDemuxStreamVideoFFmpeg& stream);
   bool ExtractConvertedDoviRpu(const uint8_t* elData, int elSize, std::vector<uint8_t>& rpuNal);
   // Splices rpuNal onto the end of bl's access unit. Consumes bl, returns the merged packet.
   DemuxPacket* MergeDoviRpu(DemuxPacket* bl, const std::vector<uint8_t>& rpuNal);
