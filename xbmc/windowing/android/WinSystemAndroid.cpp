@@ -23,7 +23,11 @@
 #include "cores/VideoPlayer/Process/android/ProcessInfoAndroid.h"
 #include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererMediaCodec.h"
 #include "cores/VideoPlayer/VideoRenderers/HwDecRender/RendererMediaCodecSurface.h"
+#include "GUIUserMessages.h"
 #include "guilib/DispResource.h"
+#include "guilib/GUIComponent.h"
+#include "guilib/GUIMessage.h"
+#include "guilib/GUIWindowManager.h"
 #include "rendering/gles/ScreenshotSurfaceGLES.h"
 #include "settings/DisplaySettings.h"
 #include "settings/Settings.h"
@@ -85,6 +89,16 @@ RESOLUTION FindOrKeepDisplayMode(RESOLUTION_INFO mode)
   mode.strId.clear();
   displaySettings.AddResolutionInfo(mode);
   return static_cast<RESOLUTION>(displaySettings.ResolutionInfoSize() - 1);
+}
+
+void NotifyDisplayModesChanged()
+{
+  CGUIComponent* gui = CServiceBroker::GetGUI();
+  if (!gui)
+    return;
+
+  CGUIMessage msg(GUI_MSG_DISPLAY_MODES_CHANGED, 0, 0);
+  gui->GetWindowManager().SendThreadMessage(msg);
 }
 } // unnamed namespace
 
@@ -330,6 +344,7 @@ void CWinSystemAndroid::SetHdmiState(bool connected)
       resource->OnResetDisplay();
     m_dispResetTimer->Stop();
     m_HdmiModeTriggered = false;
+    NotifyDisplayModesChanged();
   }
   else
   {
@@ -345,6 +360,8 @@ void CWinSystemAndroid::UpdateDisplayModes()
 
   // Also without a window, so that the next one is created with the current mode ids
   UpdateResolutions(false);
+  if (m_nativeWindow)
+    NotifyDisplayModesChanged();
 }
 
 bool CWinSystemAndroid::Minimize()
