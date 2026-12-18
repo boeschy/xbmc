@@ -2610,6 +2610,8 @@ CDemuxStream* CDVDDemuxFFmpeg::AddStream(int streamIdx)
         delete stream;
         return nullptr;
       }
+      stream->dvdNavId = pStream->id;
+#endif
 
       // Menus are drawn by libbluray, which reads the interactive graphics stream itself. FFmpeg
       // has no codec for it and can probe it as audio that never decodes, stalling playback.
@@ -2637,8 +2639,6 @@ CDemuxStream* CDVDDemuxFFmpeg::AddStream(int streamIdx)
         delete stream;
         return nullptr;
       }
-      stream->dvdNavId = pStream->id;
-#endif
 
       auto it = std::find_if(m_streams.begin(), m_streams.end(),
         [&stream](const std::pair<int, CDemuxStream*>& v)

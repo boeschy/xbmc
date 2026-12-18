@@ -932,8 +932,8 @@ GLint CRenderSystemGLES::GUIShaderGetTexSwap()
 
 GLint CRenderSystemGLES::GUIShaderGetSdrPeak()
 {
-  if (m_pShader[m_method])
-    return m_pShader[m_method]->GetSdrPeakLoc();
+  if (Shader(m_method))
+    return Shader(m_method)->GetSdrPeakLoc();
 
   return -1;
 }
