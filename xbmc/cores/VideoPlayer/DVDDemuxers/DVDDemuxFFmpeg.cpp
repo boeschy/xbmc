@@ -2600,6 +2600,8 @@ CDemuxStream* CDVDDemuxFFmpeg::AddStream(int streamIdx)
         delete stream;
         return nullptr;
       }
+      stream->dvdNavId = pStream->id;
+#endif
 
       // A clip can carry streams that only another playlist sharing it presents, eg. the audio of
       // another cut of a seamless branching disc, which is wrong in the parts of this one
@@ -2614,8 +2616,6 @@ CDemuxStream* CDVDDemuxFFmpeg::AddStream(int streamIdx)
         delete stream;
         return nullptr;
       }
-      stream->dvdNavId = pStream->id;
-#endif
 
       auto it = std::find_if(m_streams.begin(), m_streams.end(),
         [&stream](const std::pair<int, CDemuxStream*>& v)

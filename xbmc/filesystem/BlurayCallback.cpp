@@ -161,9 +161,6 @@ BD_FILE_H * CBlurayCallback::file_open(void *handle, const char *rel_path)
   }
 
   const std::string strFilename = URIUtils::AddFileToFolder(access->basePath, strRelPath);
-  // See GetClipFile() in bluray/M2TSParser.cpp
-  if (URIUtils::HasExtension(strFilename, ".fmts") && !CFile::Exists(strFilename))
-    strFilename = URIUtils::ReplaceExtension(strFilename, ".m2ts");
 
   // A mirrored copy is byte-identical and local, so read it in preference to the disc. It is only
   // ever an optimisation: if it is missing, or disappeared because playback ended underneath us,
